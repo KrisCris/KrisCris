@@ -29,10 +29,13 @@ const HIDE = ['rich text format', 'shaderlab', 'html', 'css', 'jupyter notebook'
 const SIZE_W = 0.5, COUNT_W = 0.5, LANGS = 12;
 // Forks and mirrors never count. List other repos here whose code isn't yours
 // (imported copies, course starter code). profile/languages.json shows what each repo adds.
-const EXCLUDE_REPOS = ['the-dragon-lord-nx-mirror']; // imported copy of another project
+const EXCLUDE_REPOS = [
+  'the-dragon-lord-nx-mirror', // imported copy of another project
+  'CSE412-Intro2AI-Pacman',    // mostly course starter code
+];
 
 // ---- colours: pick a theme here, or preview one with --theme=name ----
-const THEME = 'violet';
+const THEME = 'pastel';
 const BASE = {
   bg: '#151515', bar: '#1d1d1f', line: '#2a2a2d', dim: '#6f6f73', mid: '#9f9f9f', ink: '#f2f2f2', hexInk: '#c4c4c8',
   val: '#e8e8ea', dot: '#333336', zero: '#3a3a3e', track: '#222226',
@@ -77,9 +80,9 @@ function langFill(color) {
 
 const SAMPLE = {
   stats: { stars: 647, commits: 761, prs: 141, issues: 156, contributed: 11 },
-  langs: [['Python', 28.06, '#3572A5'], ['JavaScript', 14.31, '#f1e05a'], ['Rust', 12.24, '#dea584'], ['TypeScript', 10.3, '#3178c6'],
-    ['Java', 8.62, '#b07219'], ['Vue', 7.05, '#41b883'], ['Dart', 4.9, '#00B4AB'], ['PowerShell', 3.67, '#012456'],
-    ['Shell', 2.83, '#89e051'], ['C#', 2.82, '#178600'], ['Astro', 2.65, '#ff5a03'], ['PHP', 2.55, '#4F5D95']],
+  langs: [['Python', 23.97, '#3572A5'], ['JavaScript', 15.12, '#f1e05a'], ['Rust', 12.93, '#dea584'], ['TypeScript', 10.89, '#3178c6'],
+    ['Java', 9.11, '#b07219'], ['Vue', 7.45, '#41b883'], ['Dart', 5.18, '#00B4AB'], ['PowerShell', 3.88, '#012456'],
+    ['Shell', 2.99, '#89e051'], ['C#', 2.98, '#178600'], ['Astro', 2.8, '#ff5a03'], ['PHP', 2.7, '#4F5D95']],
 };
 
 async function gql(query, variables) {
