@@ -29,19 +29,57 @@ const HIDE = ['rich text format', 'shaderlab', 'html', 'css', 'jupyter notebook'
 const SIZE_W = 0.5, COUNT_W = 0.5, LANGS = 12;
 // Forks and mirrors never count. List other repos here whose code isn't yours
 // (imported copies, course starter code). profile/languages.json shows what each repo adds.
-const EXCLUDE_REPOS = [];
+const EXCLUDE_REPOS = ['the-dragon-lord-nx-mirror']; // imported copy of another project
 
-// ---- colours ----
-const C = {
-  bg: '#151515', bar: '#1d1d1f', line: '#2a2a2d', dim: '#6f6f73', mid: '#9f9f9f', ink: '#f2f2f2',
-  accent: '#bc7af5', off: '#8f7aa8', zero: '#3a3a3e', track: '#222226',
-  grid: ['#222226', '#3b2d57', '#5e4290', '#8b5fd0', '#bc7af5'], snake: '#f1e4ff',
+// ---- colours: pick a theme here, or preview one with --theme=name ----
+const THEME = 'violet';
+const BASE = {
+  bg: '#151515', bar: '#1d1d1f', line: '#2a2a2d', dim: '#6f6f73', mid: '#9f9f9f', ink: '#f2f2f2', hexInk: '#c4c4c8',
+  val: '#e8e8ea', dot: '#333336', zero: '#3a3a3e', track: '#222226',
+  accent: '#bc7af5', off: '#8f7aa8', statVal: '#e8e8ea', snake: '#f1e4ff',
+  grid: ['#222226', '#3b2d57', '#5e4290', '#8b5fd0', '#bc7af5'],
+  langs: 'accent', // 'accent' = every bar in the accent colour, 'linguist' = GitHub's colour per language
+  soften: 0,       // 0..1, mixes language colours toward white
 };
+const THEMES = {
+  violet: BASE,
+  langs: { ...BASE, langs: 'linguist' },
+  github: {
+    ...BASE, bg: '#0d1117', bar: '#161b22', line: '#30363d', dim: '#7d8590', mid: '#9198a1', ink: '#f0f6fc', hexInk: '#c9d1d9',
+    val: '#e6edf3', dot: '#30363d', zero: '#30363d', track: '#21262d',
+    accent: '#d2a8ff', off: '#58a6ff', statVal: '#79c0ff', snake: '#d2a8ff',
+    grid: ['#161b22', '#0e4429', '#006d32', '#26a641', '#39d353'], langs: 'linguist',
+  },
+  pastel: {
+    ...BASE, bg: '#1e1e2e', bar: '#181825', line: '#313244', dim: '#7f849c', mid: '#a6adc8', ink: '#cdd6f4', hexInk: '#bac2de',
+    val: '#cdd6f4', dot: '#45475a', zero: '#45475a', track: '#313244',
+    accent: '#f5c2e7', off: '#89b4fa', statVal: '#fab387', snake: '#f9e2af',
+    grid: ['#313244', '#2f5546', '#4f8a68', '#7fbf8c', '#a6e3a1'], langs: 'linguist', soften: 0.25,
+  },
+};
+const themeArg = process.argv.find(a => a.startsWith('--theme='));
+const C = THEMES[themeArg ? themeArg.slice(8) : process.env.PROFILE_THEME || THEME];
+if (!C) throw new Error('unknown theme; pick one of ' + Object.keys(THEMES).join(', '));
+
+// keep language colours readable on the background (e.g. PowerShell's navy)
+const rgb = h => { h = h.replace('#', ''); if (h.length === 3) h = [...h].map(c => c + c).join(''); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); };
+const lum = c => { const [r, g, b] = c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+const mixW = (c, t) => c.map(v => Math.round(v + (255 - v) * t));
+const toHex = c => '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
+function langFill(color) {
+  if (C.langs !== 'linguist' || !color) return C.accent;
+  const base = rgb(color), bg = rgb(C.bg);
+  let t = C.soften, c = mixW(base, t);
+  while (ratio(c, bg) < 3.2 && t < 1) { t += 0.06; c = mixW(base, t); }
+  return toHex(c);
+}
 
 const SAMPLE = {
   stats: { stars: 647, commits: 761, prs: 141, issues: 156, contributed: 11 },
-  langs: [['C#', 24.88], ['Python', 21.96], ['JavaScript', 10.76], ['Rust', 9.2], ['TypeScript', 7.74], ['Java', 6.48],
-    ['Vue', 5.3], ['Dart', 3.69], ['PowerShell', 2.76], ['GLSL', 2.72], ['Shell', 2.53], ['Astro', 1.99]],
+  langs: [['Python', 28.06, '#3572A5'], ['JavaScript', 14.31, '#f1e05a'], ['Rust', 12.24, '#dea584'], ['TypeScript', 10.3, '#3178c6'],
+    ['Java', 8.62, '#b07219'], ['Vue', 7.05, '#41b883'], ['Dart', 4.9, '#00B4AB'], ['PowerShell', 3.67, '#012456'],
+    ['Shell', 2.83, '#89e051'], ['C#', 2.82, '#178600'], ['Astro', 2.65, '#ff5a03'], ['PHP', 2.55, '#4F5D95']],
 };
 
 async function gql(query, variables) {
@@ -159,7 +197,7 @@ function render({ stats, langs, contributions }, snakeSvg, updated) {
   if (!sm) throw new Error('profile/snake.svg is not a snk output');
   const snake = `<svg x="${f1(X0 - 16 * sc)}" y="${f1(gy - 32 * sc)}" width="${f1(880 * sc)}" height="${f1(192 * sc)}" viewBox="-16 -32 880 192" overflow="visible">${sm[2]}</svg>`;
   const statRows = [['stars earned', stats.stars], ['commits (1y)', stats.commits], ['pull requests', stats.prs], ['issues', stats.issues], ['contributed to', stats.contributed]];
-  const statsSvg = statRows.map(([k, v], j) => `<text x="${KX}" y="${S1 + 52 + j * 25}" class="k-k">${k}</text><text x="${VX}" y="${S1 + 52 + j * 25}" class="k-v">${esc(v.toLocaleString('en-US'))}</text>`).join('');
+  const statsSvg = statRows.map(([k, v], j) => `<text x="${KX}" y="${S1 + 52 + j * 25}" class="k-k">${k}</text><text x="${VX}" y="${S1 + 52 + j * 25}" class="k-sv">${esc(v.toLocaleString('en-US'))}</text>`).join('');
   const lgEnd = PX - 30 - 40; // squares end here; "more" sits after them
   const legend = `<text x="${lgEnd - 5 * 14 - 6}" y="${S1 + 24}" class="k-meta" text-anchor="end">less</text>`
     + C.grid.map((c, i) => `<rect x="${lgEnd - (5 - i) * 14}" y="${S1 + 14}" width="10" height="10" rx="2" fill="${c}"/>`).join('')
@@ -168,12 +206,12 @@ function render({ stats, langs, contributions }, snakeSvg, updated) {
   // section 3: languages, three columns of four
   const H = S2 + 4 * 26 + 50 + 40, max = Math.max(...langs.map(l => l[1]));
   const colW = (W - X0 * 2) / 3, barX = 112, barW = colW - barX - 86;
-  const langSvg = langs.map(([n, p], i) => {
+  const langSvg = langs.map(([n, p, color], i) => {
     const cx = X0 + Math.floor(i / 4) * colW, y = S2 + 52 + (i % 4) * 26;
     const w = Math.max(2, (p / max) * barW);
     return `<text x="${cx}" y="${y}" class="k-v">${esc(n)}</text>`
       + `<rect x="${f1(cx + barX)}" y="${y - 9}" width="${f1(barW)}" height="8" rx="2" fill="${C.track}"/>`
-      + `<rect x="${f1(cx + barX)}" y="${y - 9}" width="${f1(w)}" height="8" rx="2" fill="${C.accent}" class="k-grow" style="animation-delay:${(0.4 + i * 0.05).toFixed(2)}s"/>`
+      + `<rect x="${f1(cx + barX)}" y="${y - 9}" width="${f1(w)}" height="8" rx="2" fill="${langFill(color)}" class="k-grow" style="animation-delay:${(0.4 + i * 0.05).toFixed(2)}s"/>`
       + `<text x="${f1(cx + barX + barW + 70)}" y="${y}" class="k-k" text-anchor="end">${p.toFixed(1)}%</text>`;
   }).join('');
 
@@ -186,8 +224,8 @@ ${sm[1]}
 :root{--cb:#ffffff06;--cs:${C.snake};--ce:${C.grid[0]};${C.grid.map((c, i) => `--c${i}:${c};`).join('')}}
 text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono","DejaVu Sans Mono",monospace;font-size:15px}
 .k-title{fill:${C.ink};font-weight:600}.k-meta{fill:${C.dim};font-size:13px}.k-label{fill:${C.dim};font-size:13px}
-.k-off{fill:${C.off}}.k-h{fill:#c4c4c8}.k-z{fill:${C.zero}}.k-n{fill:${C.mid}}.k-a{fill:${C.ink}}
-.k-k{fill:${C.dim};font-size:14px}.k-v{fill:#e8e8ea;font-size:14px}.k-acc{fill:${C.accent}}
+.k-off{fill:${C.off}}.k-h{fill:${C.hexInk}}.k-z{fill:${C.zero}}.k-n{fill:${C.mid}}.k-a{fill:${C.ink}}
+.k-k{fill:${C.dim};font-size:14px}.k-v{fill:${C.val};font-size:14px}.k-sv{fill:${C.statVal};font-size:14px}.k-acc{fill:${C.accent}}
 .k-hl{fill:${C.accent};fill-opacity:.16;stroke:${C.accent};stroke-width:1.5}
 .k-row{opacity:0;animation:k-in .35s ease-out forwards}
 @keyframes k-in{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
@@ -201,7 +239,7 @@ ${SELS.map((_, k) => `.k-s${k}{animation-delay:${(1.2 + k * per).toFixed(1)}s}`)
 </style>
 <rect width="${W}" height="${H}" rx="12" fill="${C.bg}"/>
 <path d="M12 0H${W - 12}a12 12 0 0 1 12 12V40H0V12A12 12 0 0 1 12 0z" fill="${C.bar}"/>
-${[24, 42, 60].map(x => `<circle cx="${x}" cy="20" r="5.5" fill="#333336"/>`).join('')}
+${[24, 42, 60].map(x => `<circle cx="${x}" cy="20" r="5.5" fill="${C.dot}"/>`).join('')}
 <text x="84" y="25" class="k-title">KrisCris.sav</text>
 <text x="${W - 24}" y="25" class="k-meta" text-anchor="end">${rows.length * 16} bytes · modified</text>
 <g stroke="${C.line}"><line x1="${PX}" y1="40" x2="${PX}" y2="${S2}"/><line x1="0" y1="${S1}" x2="${W}" y2="${S1}"/><line x1="0" y1="${S2}" x2="${W}" y2="${S2}"/><line x1="0" y1="${H - 40}" x2="${W}" y2="${H - 40}"/></g>
