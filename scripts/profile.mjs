@@ -27,6 +27,9 @@ const SELS = [[1, 0, 15], [2, 8, 8, 'apps/cli/web/games'], [3, 8, 7, 'landscapes
 // ---- languages: same weighting and hidden list as the old top-languages card ----
 const HIDE = ['rich text format', 'shaderlab', 'html', 'css', 'jupyter notebook', 'ruby', 'hlsl', 'asl'];
 const SIZE_W = 0.5, COUNT_W = 0.5, LANGS = 12;
+// Forks and mirrors never count. List other repos here whose code isn't yours
+// (imported copies, course starter code). profile/languages.json shows what each repo adds.
+const EXCLUDE_REPOS = [];
 
 // ---- colours ----
 const C = {
@@ -59,27 +62,34 @@ async function fetchData() {
     pullRequests(first:1){totalCount} openIssues:issues(states:OPEN){totalCount} closedIssues:issues(states:CLOSED){totalCount}}}`, { login: USER });
   const u = head.user;
   let stars = 0, after = null;
-  const langs = new Map();
+  const langs = new Map(), colors = {}, breakdown = [];
   for (let page = 0; page < 5; page++) {
     const d = await gql(`query($login:String!,$after:String){user(login:$login){repositories(first:100,after:$after,ownerAffiliations:OWNER){
-      nodes{isFork stargazerCount languages(first:10,orderBy:{field:SIZE,direction:DESC}){edges{size node{name}}}}
+      nodes{name isFork isMirror isArchived isPrivate stargazerCount languages(first:10,orderBy:{field:SIZE,direction:DESC}){edges{size node{name color}}}}
       pageInfo{hasNextPage endCursor}}}}`, { login: USER, after });
     const r = d.user.repositories;
     for (const repo of r.nodes) {
       stars += repo.stargazerCount;
-      if (repo.isFork) continue;
+      const skip = repo.isFork ? 'fork' : repo.isMirror ? 'mirror' : EXCLUDE_REPOS.includes(repo.name) ? 'excluded' : null;
+      const sizes = {};
       for (const { size, node } of repo.languages.edges) {
+        colors[node.name] = node.color;
         if (HIDE.includes(node.name.toLowerCase())) continue;
+        sizes[node.name] = size;
+        if (skip) continue;
         const l = langs.get(node.name) || { size: 0, count: 0 };
         l.size += size; l.count += 1;
         langs.set(node.name, l);
       }
+      // never name private repos in the public breakdown
+      if (!repo.isPrivate) breakdown.push({ repo: repo.name, counted: !skip, ...(skip && { skipped: skip }), archived: repo.isArchived, bytes: sizes });
     }
     if (!r.pageInfo.hasNextPage) break;
     after = r.pageInfo.endCursor;
   }
   const weighted = [...langs].map(([n, l]) => [n, l.size ** SIZE_W * l.count ** COUNT_W]).sort((a, b) => b[1] - a[1]).slice(0, LANGS);
   const total = weighted.reduce((s, [, w]) => s + w, 0);
+  breakdown.sort((a, b) => Object.values(b.bytes).reduce((x, y) => x + y, 0) - Object.values(a.bytes).reduce((x, y) => x + y, 0));
   return {
     stats: {
       stars,
@@ -88,8 +98,9 @@ async function fetchData() {
       issues: u.openIssues.totalCount + u.closedIssues.totalCount,
       contributed: u.repositoriesContributedTo.totalCount,
     },
-    langs: weighted.map(([n, w]) => [n, (w / total) * 100]),
+    langs: weighted.map(([n, w]) => [n, (w / total) * 100, colors[n]]),
     contributions: u.contributionsCollection.contributionCalendar.totalContributions,
+    breakdown,
   };
 }
 
@@ -220,4 +231,5 @@ const data = sample ? SAMPLE : await fetchData();
 const snakeSvg = fs.readFileSync(path.join(ROOT, 'profile', 'snake.svg'), 'utf8');
 const updated = new Date().toISOString().slice(0, 10);
 fs.writeFileSync(OUT, render(data, snakeSvg, updated));
+if (data.breakdown) fs.writeFileSync(path.join(ROOT, 'profile', 'languages.json'), JSON.stringify(data.breakdown, null, 1) + '\n');
 console.log(`wrote ${path.relative(ROOT, OUT)}${sample ? ' (sample data)' : ''}`, JSON.stringify(data.stats));
