@@ -54,7 +54,7 @@ async function gql(query, variables) {
 
 async function fetchData() {
   const head = await gql(`query($login:String!){user(login:$login){
-    contributionsCollection{totalCommitContributions restrictedContributionsCount}
+    contributionsCollection{totalCommitContributions contributionCalendar{totalContributions}}
     repositoriesContributedTo(first:1,contributionTypes:[COMMIT,ISSUE,PULL_REQUEST,REPOSITORY]){totalCount}
     pullRequests(first:1){totalCount} openIssues:issues(states:OPEN){totalCount} closedIssues:issues(states:CLOSED){totalCount}}}`, { login: USER });
   const u = head.user;
@@ -83,12 +83,13 @@ async function fetchData() {
   return {
     stats: {
       stars,
-      commits: u.contributionsCollection.totalCommitContributions + u.contributionsCollection.restrictedContributionsCount,
+      commits: u.contributionsCollection.totalCommitContributions, // public commits, as the old stats card counted them
       prs: u.pullRequests.totalCount,
       issues: u.openIssues.totalCount + u.closedIssues.totalCount,
       contributed: u.repositoriesContributedTo.totalCount,
     },
     langs: weighted.map(([n, w]) => [n, (w / total) * 100]),
+    contributions: u.contributionsCollection.contributionCalendar.totalContributions,
   };
 }
 
@@ -97,7 +98,7 @@ const hx = n => n.toString(16).toUpperCase().padStart(2, '0');
 const printable = b => b >= 0x20 && b < 0x7f;
 const f1 = n => Math.round(n * 10) / 10;
 
-function render({ stats, langs }, snakeSvg, updated) {
+function render({ stats, langs, contributions }, snakeSvg, updated) {
   // geometry shared by every section, so columns line up top to bottom
   const CW = 9, RH = 28, X0 = 28;
   const XH = X0 + 8 * CW + 28, BW = 3 * CW;
@@ -197,7 +198,7 @@ ${Array.from({ length: 16 }, (_, c) => `<text x="${hexX(c) + CW}" y="${TOP - 4}"
 <text x="${KX}" y="${TOP + 20}" class="k-label">Data inspector</text>
 ${hex}
 ${sel}
-<text x="${X0}" y="${S1 + 24}" class="k-label">activity · last 12 months</text>
+<text x="${X0}" y="${S1 + 24}" class="k-label">activity · ${contributions ? `${contributions.toLocaleString('en-US')} contributions in the last year` : 'last 12 months'}</text>
 ${legend}
 ${snake}
 <text x="${KX}" y="${S1 + 24}" class="k-label">GitHub stats</text>
