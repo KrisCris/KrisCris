@@ -1,5 +1,5 @@
-# Rebuilds the images the profile README shows (snake, stats card, top languages)
-# and commits them to profile/, so the README never waits on a shared server.
+# Rebuilds profile/profile.svg (hex header, contribution snake, stats, languages)
+# from live GitHub data, so the README never waits on a shared server.
 name: Profile images
 
 on:
@@ -9,6 +9,7 @@ on:
   push:
     paths:
       - .github/workflows/profile.yml
+      - scripts/profile.mjs
 
 permissions:
   contents: write
@@ -23,38 +24,19 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
+      # If this fails, the last committed snake is reused
       - name: Snake
         continue-on-error: true
         uses: Platane/snk/svg-only@v3
         with:
           github_user_name: ${{ github.repository_owner }}
-          outputs: |
-            profile/snake.svg?palette=github-light&color_snake=#8957e5
+          outputs: profile/snake.svg
 
-      # One file for both themes: switch to GitHub's dark grid colours when the viewer uses dark mode
-      - name: Give the snake a dark mode
-        run: |
-          grep -q prefers-color-scheme profile/snake.svg || sed -i 's|</style>|@media (prefers-color-scheme: dark){:root{--cb:#1b1f230a;--cs:#bc7af5;--ce:#161b22;--c0:#161b22;--c1:#01311f;--c2:#034525;--c3:#0f6d31;--c4:#00c647}}</style>|' profile/snake.svg
-
-      - name: Stats card
-        continue-on-error: true
-        uses: stats-organization/github-readme-stats-action@v2
-        with:
-          card: stats
-          options: username=${{ github.repository_owner }}&count_private=true&show_icons=true&title_color=fff&icon_color=bc7af5&text_color=9f9f9f&bg_color=151515&border_color=00000000
-          path: profile/stats.svg
-          token: ${{ secrets.GITHUB_TOKEN }}
-          fail_on_error: "true"
-
-      - name: Top languages card
-        continue-on-error: true
-        uses: stats-organization/github-readme-stats-action@v2
-        with:
-          card: top-langs
-          options: username=${{ github.repository_owner }}&size_weight=0.5&count_weight=0.5&langs_count=12&layout=compact&title_color=fff&icon_color=bc7af5&text_color=9f9f9f&bg_color=151515&border_color=00000000&hide=Rich%20Text%20Format,ShaderLab,HTML,CSS,Jupyter%20Notebook,Ruby,HLSL,ASL
-          path: profile/top-langs.svg
-          token: ${{ secrets.GITHUB_TOKEN }}
-          fail_on_error: "true"
+      - name: Build profile.svg
+        run: node scripts/profile.mjs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_USER: ${{ github.repository_owner }}
 
       - name: Commit images
         run: |
