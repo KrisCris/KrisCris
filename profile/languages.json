@@ -69,7 +69,8 @@
  },
  {
   "repo": "the-dragon-lord-nx-mirror",
-  "counted": true,
+  "counted": false,
+  "skipped": "excluded",
   "archived": true,
   "bytes": {
    "C#": 21426523,
