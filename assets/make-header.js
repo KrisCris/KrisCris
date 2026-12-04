@@ -8,9 +8,9 @@ const out = process.argv[2] || path.join(__dirname, 'hex.svg');
 const rows = [
   ['HELLO WORLD!!!\r\n'],
   ['SWE, WashU alum'],
-  ['builds: iOS, web'],
-  ['also: game mods'],
-  ['cam: Nikon Z'],
+  ['builds: anything'],
+  ['shoots: Nikon Z'],
+  ['watches: anime'],
   ['status: connlost'],
 ].map(parts => {
   const b = parts.flatMap(p => typeof p === 'number' ? [p] : [...Buffer.from(p, 'latin1')]);
@@ -20,7 +20,7 @@ const rows = [
 });
 
 // selections the editor cycles through: [row, startCol, len, optional note]
-const sels = [[1, 0, 15], [2, 8, 8], [3, 6, 9], [4, 5, 7]];
+const sels = [[1, 0, 15], [2, 8, 8, 'apps/cli/web/games'], [3, 8, 7, 'landscapes'], [4, 9, 5]];
 
 const CW = 9;            // monospace char width at 15px
 const RH = 28;           // row height
@@ -90,7 +90,7 @@ const per = 3, cyc = per * sels.length, start = 1.2;
 const on = (100 / sels.length).toFixed(2);
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-labelledby="t d">
 <title id="t">KrisCris.sav</title>
-<desc id="d">A hex editor showing a small save file: HELLO WORLD, SWE and WashU alum, builds iOS and web apps, also game mods, camera Nikon Z, status connlost.</desc>
+<desc id="d">A hex editor showing a small save file: HELLO WORLD, SWE and WashU alum, builds anything (apps, CLI, web, games), shoots landscapes on a Nikon Z, watches anime, status connlost.</desc>
 <style>
 text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono","DejaVu Sans Mono",monospace;font-size:15px}
 .bg{fill:#151515}.bar{fill:#1d1d1f}.line{stroke:#2a2a2d}

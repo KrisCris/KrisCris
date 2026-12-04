@@ -30,7 +30,11 @@ jobs:
           github_user_name: ${{ github.repository_owner }}
           outputs: |
             profile/snake.svg?palette=github-light&color_snake=#8957e5
-            profile/snake-dark.svg?palette=github-dark&color_snake=#bc7af5
+
+      # One file for both themes: switch to GitHub's dark grid colours when the viewer uses dark mode
+      - name: Give the snake a dark mode
+        run: |
+          grep -q prefers-color-scheme profile/snake.svg || sed -i 's|</style>|@media (prefers-color-scheme: dark){:root{--cb:#1b1f230a;--cs:#bc7af5;--ce:#161b22;--c0:#161b22;--c1:#01311f;--c2:#034525;--c3:#0f6d31;--c4:#00c647}}</style>|' profile/snake.svg
 
       - name: Stats card
         continue-on-error: true
