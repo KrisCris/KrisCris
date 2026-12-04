@@ -1,18 +1,17 @@
-// Generates assets/header.svg: a hex-editor view of a "save file" about the profile owner.
+// Generates assets/hex.svg: a hex-editor view of a "save file" about the profile owner.
 // Edit `rows` (16 bytes max each: strings, or numbers for raw bytes) and `sels`,
 // then run: node assets/make-header.js
 const fs = require('fs');
 const path = require('path');
-const out = process.argv[2] || path.join(__dirname, 'header.svg');
+const out = process.argv[2] || path.join(__dirname, 'hex.svg');
 
 const rows = [
   ['HELLO WORLD!!!\r\n'],
-  ['main: Long Sword'],
-  ['fave: Bloodborne'],
+  ['SWE, WashU alum'],
+  ['builds: iOS, web'],
+  ['also: game mods'],
   ['cam: Nikon Z'],
-  ['deaths: ', 0xFF, 0xFF, 0xFF, 0xFF],
   ['status: connlost'],
-  ['save: modified'],
 ].map(parts => {
   const b = parts.flatMap(p => typeof p === 'number' ? [p] : [...Buffer.from(p, 'latin1')]);
   if (b.length > 16) throw new Error('row longer than 16 bytes: ' + parts.join(''));
@@ -21,7 +20,7 @@ const rows = [
 });
 
 // selections the editor cycles through: [row, startCol, len, optional note]
-const sels = [[1, 6, 10], [2, 6, 10], [4, 8, 4, 'overflowed'], [5, 8, 8]];
+const sels = [[1, 0, 15], [2, 8, 8], [3, 6, 9], [4, 5, 7]];
 
 const CW = 9;            // monospace char width at 15px
 const RH = 28;           // row height
@@ -32,7 +31,7 @@ const hexX = c => XH + c * BW + (c >= 8 ? CW : 0);
 const XA = hexX(15) + 2 * CW + 30; // ascii column start
 const ascX = c => XA + c * CW;
 const PX = ascX(16) + 30;          // inspector panel x
-const W = PX + 250, TOP = 58, H = TOP + rows.length * RH + 46;
+const W = PX + 285, TOP = 58, H = TOP + rows.length * RH + 46;
 
 const hx = n => n.toString(16).toUpperCase().padStart(2, '0');
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -91,14 +90,14 @@ const per = 3, cyc = per * sels.length, start = 1.2;
 const on = (100 / sels.length).toFixed(2);
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-labelledby="t d">
 <title id="t">KrisCris.sav</title>
-<desc id="d">A hex editor showing a small save file: HELLO WORLD, main weapon Long Sword, favourite game Bloodborne, camera Nikon Z, a death counter overflowed at FFFFFFFF, status connlost, save modified.</desc>
+<desc id="d">A hex editor showing a small save file: HELLO WORLD, SWE and WashU alum, builds iOS and web apps, also game mods, camera Nikon Z, status connlost.</desc>
 <style>
 text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono","DejaVu Sans Mono",monospace;font-size:15px}
-.bg{fill:#0f1419}.bar{fill:#171d24}.line{stroke:#232b34}
-.dot{fill:#2c3540}.title{fill:#e6edf3;font-weight:600}.meta{fill:#6b7682;font-size:13px}
-.off{fill:#4f8fa8}.h{fill:#c9d4de}.z{fill:#38414b}.n{fill:#6b7682}.a{fill:#e6edf3}
-.ph{fill:#141a20}.pt{fill:#6b7682;font-size:13px}.k{fill:#6b7682;font-size:14px}.v{fill:#e6edf3;font-size:14px}.hv{fill:#ff5c93}
-.hl{fill:#ff2e7e;fill-opacity:.18;stroke:#ff2e7e;stroke-width:1.5}
+.bg{fill:#151515}.bar{fill:#1d1d1f}.line{stroke:#2a2a2d}
+.dot{fill:#333336}.title{fill:#f2f2f2;font-weight:600}.meta{fill:#6f6f73;font-size:13px}
+.off{fill:#8f7aa8}.h{fill:#c4c4c8}.z{fill:#3a3a3e}.n{fill:#9f9f9f}.a{fill:#f2f2f2}
+.pt{fill:#6f6f73;font-size:13px}.k{fill:#6f6f73;font-size:14px}.v{fill:#e8e8ea;font-size:14px}.hv{fill:#bc7af5}
+.hl{fill:#bc7af5;fill-opacity:.16;stroke:#bc7af5;stroke-width:1.5}
 .row{opacity:0;animation:in .35s ease-out forwards}
 @keyframes in{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
 .sel{opacity:0;animation:cyc ${cyc}s linear infinite}
@@ -117,7 +116,7 @@ ${Array.from({ length: 16 }, (_, c) => `<text x="${hexX(c) + CW}" y="${TOP - 4}"
 <text x="${PX + 20}" y="${TOP + 20}" class="pt">Data inspector</text>
 ${body}
 ${selG}
-<text x="${X0}" y="${H - 16}" class="meta">ready<tspan class="cur" fill="#ff2e7e"> ▍</tspan></text>
+<text x="${X0}" y="${H - 16}" class="meta">ready<tspan class="cur" fill="#bc7af5"> ▍</tspan></text>
 <text x="${PX - 30}" y="${H - 16}" class="meta" text-anchor="end">little-endian · 16 bytes/row</text>
 </svg>
 `;
