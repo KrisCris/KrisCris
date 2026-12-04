@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="assets/header.svg" width="100%" alt="A hex editor showing KrisCris.sav: HELLO WORLD, user KrisCris, aka _connlost, role SWE at WashU, hobby game mods, lang Rust/Py/TS">
+  <img src="assets/header.svg" width="100%" alt="CONNECTION LOST. A death screen over a moonlit gothic skyline, with a long sword planted in the ground. Equipped: Long Sword, Nikon Z.">
 </p>
 
-Software engineer at WashU. I mostly build save editors, game mods and small Rust tools.
+Mostly Soulsborne, Monster Hunter and other ARPGs. When a game won't let me do something, I open its save file.
 
 ### Things I've made
 
