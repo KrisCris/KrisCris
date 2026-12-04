@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/header.svg" width="100%" alt="CONNECTION LOST. A death screen over a moonlit gothic skyline, with a long sword planted in the ground. Equipped: Long Sword, Nikon Z.">
+  <img src="assets/header.svg" width="100%" alt="A hex editor showing KrisCris.sav: HELLO WORLD, main Long Sword, fave Bloodborne, cam Nikon Z, a death counter overflowed at FFFFFFFF, status connlost, save modified.">
 </p>
 
 Mostly Soulsborne, Monster Hunter and other ARPGs. When a game won't let me do something, I open its save file.
@@ -23,4 +23,8 @@ Mostly Soulsborne, Monster Hunter and other ARPGs. When a game won't let me do s
 <p align="center">
   <img src="https://raw.githubusercontent.com/KrisCris/KrisCris/output/stats.svg" height="165" alt="GitHub stats">
   <img src="https://raw.githubusercontent.com/KrisCris/KrisCris/output/top-langs.svg" height="165" alt="Top languages">
+</p>
+
+<p align="center">
+  <img src="assets/footer.svg" width="100%" alt="CONNECTION LOST. A death screen over a moonlit gothic skyline, with a long sword planted in the ground. Equipped: Long Sword, Nikon Z.">
 </p>
