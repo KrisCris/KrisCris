@@ -1,0 +1,745 @@
+[
+ {
+  "repo": "opencode",
+  "counted": false,
+  "skipped": "fork",
+  "archived": false,
+  "bytes": {
+   "TypeScript": 66794553,
+   "MDX": 24572812,
+   "Rust": 12330988,
+   "JavaScript": 101848,
+   "Shell": 46364,
+   "Python": 23938,
+   "Nix": 14217,
+   "NSIS": 9808
+  }
+ },
+ {
+  "repo": "shadPS4",
+  "counted": false,
+  "skipped": "fork",
+  "archived": false,
+  "bytes": {
+   "C++": 28942401,
+   "C": 300200,
+   "CMake": 118334,
+   "Nix": 6786,
+   "GLSL": 2753,
+   "Objective-C++": 1952,
+   "ImHex Pattern Language": 1371,
+   "Python": 1350,
+   "Dockerfile": 828
+  }
+ },
+ {
+  "repo": "Tigerest-Theater",
+  "counted": false,
+  "skipped": "fork",
+  "archived": false,
+  "bytes": {
+   "GLSL": 20831551,
+   "JavaScript": 2108606,
+   "C++": 1598450,
+   "Lua": 950918,
+   "Swift": 937277,
+   "Python": 629733,
+   "Kotlin": 374142,
+   "C": 229643,
+   "CMake": 157698,
+   "Objective-C++": 144332
+  }
+ },
+ {
+  "repo": "opentui",
+  "counted": false,
+  "skipped": "fork",
+  "archived": false,
+  "bytes": {
+   "TypeScript": 13198449,
+   "Zig": 8268277,
+   "Rust": 2917975,
+   "MDX": 1361046,
+   "C": 329307,
+   "Astro": 149209,
+   "JavaScript": 62093,
+   "Shell": 40322,
+   "Tree-sitter Query": 35631
+  }
+ },
+ {
+  "repo": "the-dragon-lord-nx-mirror",
+  "counted": true,
+  "archived": true,
+  "bytes": {
+   "C#": 21426523,
+   "GLSL": 776283,
+   "C": 242601,
+   "Python": 20484,
+   "Shell": 12775,
+   "Makefile": 129
+  }
+ },
+ {
+  "repo": "MoviePilot",
+  "counted": false,
+  "skipped": "fork",
+  "archived": false,
+  "bytes": {
+   "Python": 3430356,
+   "Shell": 27109,
+   "Dockerfile": 3893,
+   "Mako": 510
+  }
+ },
+ {
+  "repo": "village-in-the-shade-guide",
+  "counted": true,
+  "archived": false,
+  "bytes": {
+   "TypeScript": 2056205,
+   "Python": 556353,
+   "Astro": 417650,
+   "JavaScript": 45734,
+   "PowerShell": 6538,
+   "Shell": 1401
+  }
+ },
+ {
+  "repo": "nas-tools",
+  "counted": false,
+  "skipped": "fork",
+  "archived": false,
+  "bytes": {
+   "Python": 2819697,
+   "JavaScript": 234434,
+   "Dockerfile": 14035,
+   "Jinja": 589,
+   "Mako": 510,
+   "Shell": 21
+  }
+ },
+ {
+  "repo": "Palworld-Pal-Editor",
+  "counted": true,
+  "archived": false,
+  "bytes": {
+   "Python": 1584086,
+   "JavaScript": 528181,
+   "Vue": 386458,
+   "Shell": 8448,
+   "PowerShell": 6043,
+   "Dockerfile": 830
+  }
+ },
+ {
+  "repo": "shadps4-qtlauncher",
+  "counted": false,
+  "skipped": "fork",
+  "archived": false,
+  "bytes": {
+   "C++": 1240470,
+   "CMake": 41951,
+   "C": 6940,
+   "Shell": 1880,
+   "Nix": 1651,
+   "Objective-C++": 358
+  }
+ },
+ {
+  "repo": "doctopus",
+  "counted": true,
+  "archived": false,
+  "bytes": {
+   "Rust": 1181483,
+   "JavaScript": 30902,
+   "Python": 16074,
+   "Shell": 6669
+  }
+ },
+ {
+  "repo": "dcomic",
+  "counted": false,
+  "skipped": "fork",
+  "archived": false,
+  "bytes": {
+   "Dart": 1228284,
+   "Kotlin": 1425,
+   "Swift": 887,
+   "Objective-C": 37
+  }
+ },
+ {
+  "repo": "Scotty3D",
+  "counted": false,
+  "skipped": "fork",
+  "archived": false,
+  "bytes": {
+   "C++": 1061175,
+   "JavaScript": 36882
+  }
+ },
+ {
+  "repo": "CSE412-Intro2AI-Pacman",
+  "counted": true,
+  "archived": false,
+  "bytes": {
+   "Python": 1051548
+  }
+ },
+ {
+  "repo": "COMP704-AUTxCJLU-Final-Year-Project",
+  "counted": true,
+  "archived": false,
+  "bytes": {
+   "Dart": 695851,
+   "Python": 265239,
+   "Java": 2102,
+   "Shell": 1025,
+   "Swift": 404,
+   "Kotlin": 125,
+   "Batchfile": 121,
+   "Objective-C": 38
+  }
+ },
+ {
+  "repo": "shadNet",
+  "counted": false,
+  "skipped": "fork",
+  "archived": false,
+  "bytes": {
+   "C++": 776513,
+   "Batchfile": 23837,
+   "CMake": 5330,
+   "C": 719
+  }
+ },
+ {
+  "repo": "ooz",
+  "counted": false,
+  "skipped": "fork",
+  "archived": false,
+  "bytes": {
+   "C++": 713378,
+   "C": 74070,
+   "CMake": 3257,
+   "Python": 1525
+  }
+ },
+ {
+  "repo": "optical-transfer",
+  "counted": true,
+  "archived": false,
+  "bytes": {
+   "Rust": 527082,
+   "JavaScript": 165223,
+   "Python": 33248,
+   "TypeScript": 6579,
+   "Shell": 945
+  }
+ },
+ {
+  "repo": "BCML",
+  "counted": false,
+  "skipped": "fork",
+  "archived": false,
+  "bytes": {
+   "Python": 372070,
+   "JavaScript": 256385,
+   "SCSS": 17858,
+   "Shell": 1189
+  }
+ },
+ {
+  "repo": "DComicReborn",
+  "counted": false,
+  "skipped": "fork",
+  "archived": false,
+  "bytes": {
+   "Dart": 527000,
+   "C++": 19504,
+   "CMake": 10491,
+   "C": 734,
+   "Swift": 404,
+   "Kotlin": 122,
+   "Objective-C": 38
+  }
+ },
+ {
+  "repo": "decky-loader",
+  "counted": false,
+  "skipped": "fork",
+  "archived": false,
+  "bytes": {
+   "TypeScript": 202269,
+   "Python": 151900,
+   "JavaScript": 6845,
+   "Shell": 2858,
+   "Nix": 2257
+  }
+ },
+ {
+  "repo": "core-keeper-modding",
+  "counted": true,
+  "archived": false,
+  "bytes": {
+   "PowerShell": 186687,
+   "C#": 124041,
+   "Shell": 10220
+  }
+ },
+ {
+  "repo": "COMP603_Project",
+  "counted": true,
+  "archived": false,
+  "bytes": {
+   "Java": 251751
+  }
+ },
+ {
+  "repo": "CSE503S-Modules",
+  "counted": true,
+  "archived": false,
+  "bytes": {
+   "PHP": 101664,
+   "JavaScript": 99582,
+   "Vue": 21705,
+   "Python": 12142,
+   "Shell": 855
+  }
+ },
+ {
+  "repo": "palworld-server-toolkit",
+  "counted": false,
+  "skipped": "fork",
+  "archived": false,
+  "bytes": {
+   "Python": 220463
+  }
+ },
+ {
+  "repo": "palworld-save-tools",
+  "counted": false,
+  "skipped": "fork",
+  "archived": false,
+  "bytes": {
+   "Python": 218010,
+   "Batchfile": 612
+  }
+ },
+ {
+  "repo": "PalEdit",
+  "counted": false,
+  "skipped": "fork",
+  "archived": false,
+  "bytes": {
+   "Python": 215269,
+   "Batchfile": 1210
+  }
+ },
+ {
+  "repo": "COMP611_ADA",
+  "counted": true,
+  "archived": false,
+  "bytes": {
+   "Java": 203310
+  }
+ },
+ {
+  "repo": "MHWildsHighQualityPhoto",
+  "counted": false,
+  "skipped": "fork",
+  "archived": false,
+  "bytes": {
+   "C++": 166031,
+   "CMake": 7399,
+   "C": 756
+  }
+ },
+ {
+  "repo": "Auto_Bangumi",
+  "counted": false,
+  "skipped": "fork",
+  "archived": false,
+  "bytes": {
+   "Python": 137213,
+   "Dockerfile": 1269,
+   "Shell": 501
+  }
+ },
+ {
+  "repo": "ToMoon",
+  "counted": false,
+  "skipped": "fork",
+  "archived": false,
+  "bytes": {
+   "Rust": 86781,
+   "TypeScript": 21446,
+   "JavaScript": 4126,
+   "Python": 1155,
+   "Shell": 108
+  }
+ },
+ {
+  "repo": "CSE450-2dGame-FoxJump",
+  "counted": true,
+  "archived": false,
+  "bytes": {
+   "C#": 111629
+  }
+ },
+ {
+  "repo": "GBRelink-Sigil-Wiki",
+  "counted": true,
+  "archived": false,
+  "bytes": {
+   "JavaScript": 69035,
+   "TypeScript": 36770
+  }
+ },
+ {
+  "repo": "18-fwwb",
+  "counted": true,
+  "archived": false,
+  "bytes": {
+   "PHP": 91562,
+   "JavaScript": 13106
+  }
+ },
+ {
+  "repo": "AllStackable",
+  "counted": true,
+  "archived": false,
+  "bytes": {
+   "Java": 75016
+  }
+ },
+ {
+  "repo": "COMP727-Relax-Reminder-IoT",
+  "counted": true,
+  "archived": false,
+  "bytes": {
+   "Python": 31730,
+   "Vue": 21734,
+   "Dart": 17292,
+   "JavaScript": 2267,
+   "Swift": 404,
+   "Kotlin": 127,
+   "Objective-C": 38
+  }
+ },
+ {
+  "repo": "plusls-carpet-addition",
+  "counted": false,
+  "skipped": "fork",
+  "archived": false,
+  "bytes": {
+   "Java": 61937
+  }
+ },
+ {
+  "repo": "McAuth",
+  "counted": false,
+  "skipped": "fork",
+  "archived": false,
+  "bytes": {
+   "Java": 56365
+  }
+ },
+ {
+  "repo": "ConvexHull-ChansAlgorithm",
+  "counted": true,
+  "archived": false,
+  "bytes": {
+   "Vue": 29388,
+   "JavaScript": 24600
+  }
+ },
+ {
+  "repo": "MHWilds-Scripts",
+  "counted": true,
+  "archived": false,
+  "bytes": {
+   "Lua": 51526
+  }
+ },
+ {
+  "repo": "cse457a-intro2vis-causesofdeath",
+  "counted": true,
+  "archived": false,
+  "bytes": {
+   "Vue": 24216,
+   "JavaScript": 10316,
+   "SCSS": 1347
+  }
+ },
+ {
+  "repo": "embyExternalUrl",
+  "counted": false,
+  "skipped": "fork",
+  "archived": false,
+  "bytes": {
+   "JavaScript": 34720
+  }
+ },
+ {
+  "repo": "auto_bangumi_rs",
+  "counted": true,
+  "archived": false,
+  "bytes": {
+   "Rust": 33222
+  }
+ },
+ {
+  "repo": "image_archive_rs",
+  "counted": true,
+  "archived": false,
+  "bytes": {
+   "Rust": 29031
+  }
+ },
+ {
+  "repo": "core-keeper-dedicated",
+  "counted": false,
+  "skipped": "fork",
+  "archived": false,
+  "bytes": {
+   "Shell": 23776,
+   "Dockerfile": 4677
+  }
+ },
+ {
+  "repo": "MHRise_Scripts",
+  "counted": true,
+  "archived": false,
+  "bytes": {
+   "Lua": 28065
+  }
+ },
+ {
+  "repo": "MHRise-Charm-Generator",
+  "counted": true,
+  "archived": false,
+  "bytes": {
+   "JavaScript": 19607,
+   "Vue": 7962
+  }
+ },
+ {
+  "repo": "docker-astroneer-server",
+  "counted": false,
+  "skipped": "fork",
+  "archived": false,
+  "bytes": {
+   "JavaScript": 15714,
+   "Shell": 3583,
+   "Dockerfile": 2442,
+   "Batchfile": 210
+  }
+ },
+ {
+  "repo": "decky-installer",
+  "counted": false,
+  "skipped": "fork",
+  "archived": false,
+  "bytes": {
+   "Shell": 19313
+  }
+ },
+ {
+  "repo": "gen-font-subset-from-text",
+  "counted": true,
+  "archived": false,
+  "bytes": {
+   "Python": 13918,
+   "PowerShell": 411,
+   "Shell": 411
+  }
+ },
+ {
+  "repo": "EmuScripts",
+  "counted": true,
+  "archived": false,
+  "bytes": {
+   "Shell": 11545
+  }
+ },
+ {
+  "repo": "CSE520S-RPi",
+  "counted": true,
+  "archived": false,
+  "bytes": {
+   "Python": 10467,
+   "Shell": 320
+  }
+ },
+ {
+  "repo": "fabric-tree-chopper",
+  "counted": false,
+  "skipped": "fork",
+  "archived": false,
+  "bytes": {
+   "Kotlin": 7016,
+   "Java": 2399
+  }
+ },
+ {
+  "repo": "CSE514_DataMining_Classification_Dimension_Reduction",
+  "counted": true,
+  "archived": false,
+  "bytes": {
+   "Python": 9398
+  }
+ },
+ {
+  "repo": "TotemPlus",
+  "counted": true,
+  "archived": false,
+  "bytes": {
+   "Java": 7242
+  }
+ },
+ {
+  "repo": "CSE514_DataMining_Regression",
+  "counted": true,
+  "archived": false,
+  "bytes": {
+   "Python": 6752
+  }
+ },
+ {
+  "repo": "PalSaveTool_RS",
+  "counted": true,
+  "archived": false,
+  "bytes": {
+   "Rust": 6731
+  }
+ },
+ {
+  "repo": "MHW_ShopEditor",
+  "counted": true,
+  "archived": false,
+  "bytes": {
+   "Java": 6110
+  }
+ },
+ {
+  "repo": "TorrentFinderPy",
+  "counted": true,
+  "archived": false,
+  "bytes": {
+   "Python": 4800
+  }
+ },
+ {
+  "repo": "pyooz",
+  "counted": false,
+  "skipped": "fork",
+  "archived": false,
+  "bytes": {
+   "C++": 2621,
+   "Python": 1816
+  }
+ },
+ {
+  "repo": "Wandering-Trader-Notification",
+  "counted": true,
+  "archived": false,
+  "bytes": {
+   "Java": 4094
+  }
+ },
+ {
+  "repo": "DisableIntegratedServerOnlineMode",
+  "counted": false,
+  "skipped": "fork",
+  "archived": false,
+  "bytes": {
+   "Java": 3769
+  }
+ },
+ {
+  "repo": "tamper-greasemonkey-scripts",
+  "counted": true,
+  "archived": false,
+  "bytes": {
+   "JavaScript": 3709
+  }
+ },
+ {
+  "repo": "RealInfBow",
+  "counted": true,
+  "archived": false,
+  "bytes": {
+   "Java": 1602
+  }
+ },
+ {
+  "repo": "get-device-ipv6",
+  "counted": true,
+  "archived": false,
+  "bytes": {
+   "Shell": 1335
+  }
+ },
+ {
+  "repo": "Steam-Deck-Themes",
+  "counted": false,
+  "skipped": "fork",
+  "archived": false,
+  "bytes": {
+   "Python": 935
+  }
+ },
+ {
+  "repo": "Hackintosh-Aero-15-7700HQ-GTX1060",
+  "counted": true,
+  "archived": false,
+  "bytes": {}
+ },
+ {
+  "repo": "kriscris.github.io",
+  "counted": true,
+  "archived": false,
+  "bytes": {}
+ },
+ {
+  "repo": "KrisCris",
+  "counted": true,
+  "archived": false,
+  "bytes": {}
+ },
+ {
+  "repo": "CS224N-Stanford-Winter-2019",
+  "counted": false,
+  "skipped": "fork",
+  "archived": false,
+  "bytes": {}
+ },
+ {
+  "repo": "Zelda-BotW_ChineseLanguagePack",
+  "counted": true,
+  "archived": false,
+  "bytes": {}
+ },
+ {
+  "repo": "Zelda-BotW_LinkleDialogueFixChinese",
+  "counted": true,
+  "archived": false,
+  "bytes": {}
+ },
+ {
+  "repo": "VuePagesAction",
+  "counted": false,
+  "skipped": "fork",
+  "archived": false,
+  "bytes": {}
+ },
+ {
+  "repo": "ps4_cheats",
+  "counted": false,
+  "skipped": "fork",
+  "archived": false,
+  "bytes": {}
+ }
+]
