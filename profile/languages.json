@@ -182,7 +182,8 @@
  },
  {
   "repo": "CSE412-Intro2AI-Pacman",
-  "counted": true,
+  "counted": false,
+  "skipped": "excluded",
   "archived": false,
   "bytes": {
    "Python": 1051548
