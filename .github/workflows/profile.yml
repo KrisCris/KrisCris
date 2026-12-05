@@ -1,0 +1,679 @@
+# Builds profile.svg (hex header, contribution snake, stats, languages) from live GitHub
+# data, so the README never waits on a shared server. Runs daily, when started by hand
+# (Actions → Profile images → Run workflow), and when this file changes. The code is in
+# this file; the settings are in Settings → Secrets and variables → Actions, each as a
+# variable, or as a secret if you'd rather it be write-only:
+#
+#   PROFILE_HEX    the hex view's entries, as JSON. The editor page writes it.
+#   PROFILE_LANGS  what the languages count (optional), as JSON:
+#                    {"forks": "my-commits", "myCommitsOnly": [], "ignoreRepos": [],
+#                     "ignoreLanguages": ["HTML", "CSS"]}
+#                  forks: "my-commits" counts only code from your own commits in your
+#                  forks, "skip" leaves them out. myCommitsOnly does the same for repos
+#                  that aren't forks (copied-in projects, course starter code). Repos and
+#                  languages in the ignore lists never count.
+#   PROFILE_THEME  pastel (default), violet, langs or github (optional)
+#   PROFILE_TOKEN  secret, optional: a fine-grained token with All repositories and
+#                  read-only Metadata. Counts private repos and commits, never naming them.
+#
+# Changing a setting doesn't start a run: run the workflow by hand or wait for the daily one.
+# Each run's summary page lists what the languages counted.
+#
+# The image goes to the output branch, as one commit that each run replaces, so the daily
+# refresh adds nothing to master's history. The README loads it from there.
+name: Profile images
+
+on:
+  schedule:
+    - cron: "17 9 * * *" # daily
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/profile.yml
+
+permissions:
+  contents: write # publish profile.svg to the output branch
+  actions: write # keep the daily run from being paused
+
+concurrency:
+  group: profile-images-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      # if this fails, profile.svg is left as it is until the next run
+      - name: Snake
+        id: snake
+        continue-on-error: true
+        uses: Platane/snk/svg-only@v3
+        with:
+          github_user_name: ${{ github.repository_owner }}
+          outputs: .build/snake.svg
+
+      # your fork commits already counted, so each run only reads new ones
+      - name: Restore commit counts
+        uses: actions/cache/restore@v5
+        with:
+          path: .build/my-commits.json
+          key: my-commits-${{ github.run_id }}
+          restore-keys: my-commits-
+
+      - name: Build profile.svg
+        if: steps.snake.outcome == 'success'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_USER: ${{ github.repository_owner }}
+          PROFILE_TOKEN: ${{ secrets.PROFILE_TOKEN }}
+          PROFILE_HEX: ${{ secrets.PROFILE_HEX || vars.PROFILE_HEX }}
+          PROFILE_LANGS: ${{ secrets.PROFILE_LANGS || vars.PROFILE_LANGS }}
+          PROFILE_THEME: ${{ secrets.PROFILE_THEME || vars.PROFILE_THEME }}
+          SNAKE_SVG: .build/snake.svg
+          COMMITS_CACHE: .build/my-commits.json
+        run: |
+          mkdir -p "$RUNNER_TEMP/profile"
+          cat > "$RUNNER_TEMP/profile/render.mjs" <<'END_OF_FILE'
+          // Draws profile.svg from data. No Node APIs here, so the hex editor page can inline
+          // this file and preview PROFILE_HEX changes exactly as the workflow will draw them.
+
+          export const THEMES = (() => {
+            const base = {
+              bg: '#151515', bar: '#1d1d1f', line: '#2a2a2d', dim: '#6f6f73', mid: '#9f9f9f', ink: '#f2f2f2', hexInk: '#c4c4c8',
+              val: '#e8e8ea', dot: '#333336', zero: '#3a3a3e', track: '#222226',
+              accent: '#bc7af5', off: '#8f7aa8', statVal: '#e8e8ea', snake: '#f1e4ff',
+              grid: ['#222226', '#3b2d57', '#5e4290', '#8b5fd0', '#bc7af5'],
+              langs: 'accent', // 'accent' = every bar in the accent colour, 'linguist' = GitHub's colour per language
+              soften: 0,       // 0..1, mixes language colours toward white
+            };
+            return {
+              violet: base,
+              langs: { ...base, langs: 'linguist' },
+              github: {
+                ...base, bg: '#0d1117', bar: '#161b22', line: '#30363d', dim: '#7d8590', mid: '#9198a1', ink: '#f0f6fc', hexInk: '#c9d1d9',
+                val: '#e6edf3', dot: '#30363d', zero: '#30363d', track: '#21262d',
+                accent: '#d2a8ff', off: '#58a6ff', statVal: '#79c0ff', snake: '#d2a8ff',
+                grid: ['#161b22', '#0e4429', '#006d32', '#26a641', '#39d353'], langs: 'linguist',
+              },
+              pastel: {
+                ...base, bg: '#1e1e2e', bar: '#181825', line: '#313244', dim: '#7f849c', mid: '#a6adc8', ink: '#cdd6f4', hexInk: '#bac2de',
+                val: '#cdd6f4', dot: '#45475a', zero: '#45475a', track: '#313244',
+                accent: '#f5c2e7', off: '#89b4fa', statVal: '#fab387', snake: '#f9e2af',
+                grid: ['#313244', '#2f5546', '#4f8a68', '#7fbf8c', '#a6e3a1'], langs: 'linguist', soften: 0.25,
+              },
+            };
+          })();
+
+          // keep language colours readable on the background (e.g. PowerShell's navy)
+          const rgb = h => { h = h.replace('#', ''); if (h.length === 3) h = [...h].map(c => c + c).join(''); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); };
+          const lum = c => { const [r, g, b] = c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+          const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+          const mixW = (c, t) => c.map(v => Math.round(v + (255 - v) * t));
+          const toHex = c => '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
+          function langFill(C, color) {
+            if (C.langs !== 'linguist' || !color) return C.accent;
+            const base = rgb(color), bg = rgb(C.bg);
+            let t = C.soften, c = mixW(base, t);
+            while (ratio(c, bg) < 3.2 && t < 1) { t += 0.06; c = mixW(base, t); }
+            return toHex(c);
+          }
+
+          const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+          const hx = n => n.toString(16).toUpperCase().padStart(2, '0');
+          const printable = b => b >= 0x20 && b < 0x7f;
+          const f1 = n => Math.round(n * 10) / 10;
+          const shown = s => s.replace(/\r/g, '\\r').replace(/\n/g, '\\n').replace(/\t/g, '\\t').replace(/\0/g, '\\0');
+
+          // Inspector text is 14px monospace; this many characters fit beside the keys.
+          export const NOTE_CHARS = 23;
+          export const SECONDS_EACH = 3;
+
+          // Wrap a note (a string, or an array of lines) to NOTE_CHARS, breaking at spaces.
+          export function wrapNote(note, max = NOTE_CHARS) {
+            if (!note) return [];
+            const out = [];
+            for (const para of [].concat(note).join('\n').split('\n')) {
+              let line = '';
+              for (const word of para.split(/\s+/).filter(Boolean)) {
+                if (!line) line = word;
+                else if ((line + ' ' + word).length <= max) line += ' ' + word;
+                else { out.push(line); line = word; }
+                while (line.length > max) { out.push(line.slice(0, max)); line = line.slice(max); }
+              }
+              if (line) out.push(line);
+            }
+            return out;
+          }
+
+          // Turn PROFILE_HEX into bytes: 'stream' packs entries with a zero byte between them,
+          // 'records' starts each entry on a fresh 16-byte row.
+          export function layoutHex(cfg) {
+            const entries = (cfg?.entries || []).filter(e => e && typeof e.text === 'string' && e.text.length);
+            const enc = new TextEncoder(), bytes = [], spans = [];
+            for (const e of entries) {
+              const b = [...enc.encode(e.text)];
+              spans.push([bytes.length, b.length]);
+              bytes.push(...b);
+              if (cfg.layout === 'records') while (bytes.length % 16) bytes.push(0);
+              else if (!e.text.endsWith('\n')) bytes.push(0);
+            }
+            if (!bytes.length) bytes.push(0);
+            while (bytes.length % 16) bytes.push(0);
+            return { entries, bytes, spans, used: spans.length ? spans.at(-1)[0] + spans.at(-1)[1] : 0 };
+          }
+
+          // opts.pin: index into the entries to hold selected (no cycling, no intro animation); used by the editor.
+          // opts.info: an object that receives the window's size and where the hex section ends.
+          export function render({ stats, langs, contributions }, snakeSvg, updated, cfg, C, opts = {}) {
+            // geometry shared by every section, so columns line up top to bottom
+            const CW = 9, RH = 28, X0 = 28;
+            const XH = X0 + 8 * CW + 28, BW = 3 * CW;
+            const hexX = c => XH + c * BW + (c >= 8 ? CW : 0);
+            const XA = hexX(15) + 2 * CW + 30, ascX = c => XA + c * CW;
+            const PX = ascX(16) + 30;            // right column (inspector, stats)
+            const W = PX + 310, KX = PX + 20, VX = PX + 150;
+            const { entries, bytes, spans } = layoutHex(cfg);
+            const rows = [];
+            for (let i = 0; i < bytes.length; i += 16) rows.push(bytes.slice(i, i + 16));
+            const pinned = Number.isInteger(opts.pin) && entries[opts.pin];
+            const sels = entries.map((e, i) => ({ i, e, note: wrapNote(e.note) }))
+              .filter(s => (pinned ? s.i === opts.pin : s.e.highlight !== false));
+            const still = Boolean(pinned) || opts.still;
+
+            // section 1: hex view + inspector
+            const lineCount = 4 + Math.max(0, ...sels.map(s => s.note.length));
+            const TOP = 58, S1 = Math.max(TOP + rows.length * RH + 20, TOP + 50 + (lineCount - 1) * 25 + 13);
+            let hex = '';
+            rows.forEach((r, i) => {
+              const y = TOP + i * RH + 19;
+              hex += `<g class="k-row" style="animation-delay:${(0.15 + i * 0.12).toFixed(2)}s"><text x="${X0}" y="${y}" class="k-off">${(i * 16).toString(16).padStart(8, '0')}</text>`;
+              r.forEach((b, c) => { hex += `<text x="${hexX(c) + CW}" y="${y}" class="${b === 0 ? 'k-z' : printable(b) ? 'k-h' : 'k-n'}" text-anchor="middle">${hx(b)}</text>`; });
+              r.forEach((b, c) => {
+                if (b === 0x20) return;
+                hex += `<text x="${ascX(c) + CW / 2}" y="${y}" class="${printable(b) ? 'k-a' : 'k-z'}" text-anchor="middle">${esc(printable(b) ? String.fromCharCode(b) : '.')}</text>`;
+              });
+              hex += '</g>';
+            });
+            const u32 = at => [0, 1, 2, 3].reduce((v, k) => v + (bytes[at + k] || 0) * 2 ** (8 * k), 0);
+            const fit = s => (s.length > NOTE_CHARS ? s.slice(0, NOTE_CHARS - 2) + '…"' : s);
+            let sel = '';
+            sels.forEach(({ i, e, note }, k) => {
+              const [at, n] = spans[i];
+              sel += `<g class="k-sel k-s${k}">`;
+              // one highlight per row the entry touches
+              for (let r = Math.floor(at / 16); r <= Math.floor((at + n - 1) / 16); r++) {
+                const c0 = Math.max(at, r * 16) - r * 16, c1 = Math.min(at + n - 1, r * 16 + 15) - r * 16, y = TOP + r * RH + 4;
+                const x1 = hexX(c0) - 5, x2 = hexX(c1) + 2 * CW + 5;
+                sel += `<rect x="${x1}" y="${y}" width="${x2 - x1}" height="${RH - 6}" rx="4" class="k-hl"/><rect x="${ascX(c0) - 2}" y="${y}" width="${(c1 - c0 + 1) * CW + 4}" height="${RH - 6}" rx="3" class="k-hl"/>`;
+              }
+              const lines = [['offset', '0x' + hx(at)], ['length', `${n} byte${n === 1 ? '' : 's'}`], ['utf-8', fit(`"${shown(e.text)}"`), true], ['u32 le', u32(at)]];
+              note.forEach((t, j) => lines.push([j ? '' : 'note', t, true]));
+              lines.forEach(([key, v, acc], j) => {
+                const yy = TOP + 50 + j * 25;
+                sel += `<text x="${KX}" y="${yy}" class="k-k">${key}</text><text x="${KX + 72}" y="${yy}" class="k-v${acc ? ' k-acc' : ''}">${esc(v)}</text>`;
+              });
+              sel += '</g>';
+            });
+
+            // section 2: contribution snake (left) + stats (right)
+            const S2 = S1 + 188, gridW = PX - 30 - X0, sc = gridW / 848, gy = S1 + 44;
+            const sm = snakeSvg.match(/<style>([\s\S]*?)<\/style>([\s\S]*)<\/svg>\s*$/);
+            if (!sm) throw new Error('profile/snake.svg is not a snk output');
+            const snake = `<svg x="${f1(X0 - 16 * sc)}" y="${f1(gy - 32 * sc)}" width="${f1(880 * sc)}" height="${f1(192 * sc)}" viewBox="-16 -32 880 192" overflow="visible">${sm[2]}</svg>`;
+            const statRows = [['stars earned', stats.stars], ['commits (1y)', stats.commits], ['pull requests', stats.prs], ['issues', stats.issues], ['contributed to', stats.contributed]];
+            const statsSvg = statRows.map(([k, v], j) => `<text x="${KX}" y="${S1 + 52 + j * 25}" class="k-k">${k}</text><text x="${VX}" y="${S1 + 52 + j * 25}" class="k-sv">${esc(v.toLocaleString('en-US'))}</text>`).join('');
+            const lgEnd = PX - 30 - 40; // squares end here; "more" sits after them
+            const legend = `<text x="${lgEnd - 5 * 14 - 6}" y="${S1 + 24}" class="k-meta" text-anchor="end">less</text>`
+              + C.grid.map((c, i) => `<rect x="${lgEnd - (5 - i) * 14}" y="${S1 + 14}" width="10" height="10" rx="2" fill="${c}"/>`).join('')
+              + `<text x="${lgEnd + 2}" y="${S1 + 24}" class="k-meta">more</text>`;
+
+            // section 3: languages, three columns of four
+            const H = S2 + 4 * 26 + 50 + 40, max = Math.max(...langs.map(l => l[1]));
+            const colW = (W - X0 * 2) / 3, barX = 112, barW = colW - barX - 86;
+            const langSvg = langs.map(([n, p, color], i) => {
+              const cx = X0 + Math.floor(i / 4) * colW, y = S2 + 52 + (i % 4) * 26;
+              const w = Math.max(2, (p / max) * barW);
+              return `<text x="${cx}" y="${y}" class="k-v">${esc(n)}</text>`
+                + `<rect x="${f1(cx + barX)}" y="${y - 9}" width="${f1(barW)}" height="8" rx="2" fill="${C.track}"/>`
+                + `<rect x="${f1(cx + barX)}" y="${y - 9}" width="${f1(w)}" height="8" rx="2" fill="${langFill(C, color)}" class="k-grow" style="animation-delay:${(0.4 + i * 0.05).toFixed(2)}s"/>`
+                + `<text x="${f1(cx + barX + barW + 70)}" y="${y}" class="k-k" text-anchor="end">${p.toFixed(1)}%</text>`;
+            }).join('');
+
+            if (opts.info) Object.assign(opts.info, { W, H, S1 });
+            const per = SECONDS_EACH, cyc = per * sels.length, on = 100 / Math.max(1, sels.length);
+            const notes = sels.filter(s => s.note.length).map(s => ` (${s.e.text.trim()}: ${s.note.join(' ')})`).join('');
+            const desc = `A hex editor window. The file reads: ${entries.map(e => e.text.trim()).join(' / ')}${notes}. Below it a snake eats the GitHub contribution graph. Stats: ${statRows.map(([k, v]) => `${k} ${v}`).join(', ')}. Top languages: ${langs.map(([n, p]) => `${n} ${p.toFixed(1)}%`).join(', ')}.`;
+            const motion = still
+              ? '.k-sel{opacity:1}'
+              : `.k-row{opacity:0;animation:k-in .35s ease-out forwards}
+          @keyframes k-in{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
+          .k-sel{opacity:0;animation:k-cyc ${cyc}s linear infinite}
+          ${sels.map((_, k) => `.k-s${k}{animation-delay:${(1.2 + k * per).toFixed(1)}s}`).join('')}
+          @keyframes k-cyc{0%{opacity:0}2%{opacity:1}${(on - 2).toFixed(2)}%{opacity:1}${on.toFixed(2)}%{opacity:0}100%{opacity:0}}
+          .k-grow{transform-box:fill-box;transform-origin:left;animation:k-grow .9s cubic-bezier(.2,.7,.3,1) backwards}
+          @keyframes k-grow{from{transform:scaleX(0)}}
+          @media (prefers-reduced-motion:reduce){.k-row{animation:none;opacity:1}.k-sel{animation:none}.k-s0{opacity:1}.k-grow,.k-cur{animation:none}}`;
+            return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-labelledby="k-t k-d">
+          <title id="k-t">KrisCris.sav</title>
+          <desc id="k-d">${esc(desc)}</desc>
+          <style>
+          ${sm[1]}
+          :root{--cb:#ffffff06;--cs:${C.snake};--ce:${C.grid[0]};${C.grid.map((c, i) => `--c${i}:${c};`).join('')}}
+          text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono","DejaVu Sans Mono",monospace;font-size:15px}
+          .k-title{fill:${C.ink};font-weight:600}.k-meta{fill:${C.dim};font-size:13px}.k-label{fill:${C.dim};font-size:13px}
+          .k-off{fill:${C.off}}.k-h{fill:${C.hexInk}}.k-z{fill:${C.zero}}.k-n{fill:${C.mid}}.k-a{fill:${C.ink}}
+          .k-k{fill:${C.dim};font-size:14px}.k-v{fill:${C.val};font-size:14px}.k-sv{fill:${C.statVal};font-size:14px}.k-acc{fill:${C.accent}}
+          .k-hl{fill:${C.accent};fill-opacity:.16;stroke:${C.accent};stroke-width:1.5}
+          ${motion}
+          .k-cur{animation:k-blink 1s steps(1) infinite}@keyframes k-blink{50%{opacity:0}}
+          </style>
+          <rect width="${W}" height="${H}" rx="12" fill="${C.bg}"/>
+          <path d="M12 0H${W - 12}a12 12 0 0 1 12 12V40H0V12A12 12 0 0 1 12 0z" fill="${C.bar}"/>
+          ${[24, 42, 60].map(x => `<circle cx="${x}" cy="20" r="5.5" fill="${C.dot}"/>`).join('')}
+          <text x="84" y="25" class="k-title">KrisCris.sav</text>
+          <text x="${W - 24}" y="25" class="k-meta" text-anchor="end">${rows.length * 16} bytes · modified</text>
+          <g stroke="${C.line}"><line x1="${PX}" y1="40" x2="${PX}" y2="${S2}"/><line x1="0" y1="${S1}" x2="${W}" y2="${S1}"/><line x1="0" y1="${S2}" x2="${W}" y2="${S2}"/><line x1="0" y1="${H - 40}" x2="${W}" y2="${H - 40}"/></g>
+          ${Array.from({ length: 16 }, (_, c) => `<text x="${hexX(c) + CW}" y="${TOP - 4}" class="k-meta" text-anchor="middle">${hx(c)}</text>`).join('')}
+          <text x="${KX}" y="${TOP + 20}" class="k-label">Data inspector</text>
+          ${hex}
+          ${sel}
+          <text x="${X0}" y="${S1 + 24}" class="k-label">activity · ${contributions ? `${contributions.toLocaleString('en-US')} contributions in the last year` : 'last 12 months'}</text>
+          ${legend}
+          ${snake}
+          <text x="${KX}" y="${S1 + 24}" class="k-label">GitHub stats</text>
+          ${statsSvg}
+          <text x="${X0}" y="${S2 + 24}" class="k-label">languages · weighted by size and repo count</text>
+          ${langSvg}
+          <text x="${X0}" y="${H - 15}" class="k-meta">ready<tspan class="k-cur" fill="${C.accent}"> ▍</tspan></text>
+          <text x="${W - 24}" y="${H - 15}" class="k-meta" text-anchor="end">updated ${updated} · little-endian · 16 bytes/row</text>
+          </svg>
+          `;
+          }
+          END_OF_FILE
+
+          cat > "$RUNNER_TEMP/profile/mycommits.mjs" <<'END_OF_FILE'
+          // Counts the code you wrote yourself in a repo whose other code isn't yours (your forks,
+          // and repos listed under "myCommitsOnly" in PROFILE_LANGS): the lines added by commits you
+          // authored, on every branch, measured in bytes per language like GitHub's own counts.
+          //
+          // Each commit is fetched once and kept in the Actions cache (commits never change),
+          // so a daily run only asks GitHub about branches that moved.
+          import fs from 'node:fs';
+
+          // file extension -> language, for the languages GitHub's linguist counts as code
+          const EXT = {
+            py: 'Python', pyw: 'Python', pyi: 'Python', js: 'JavaScript', mjs: 'JavaScript', cjs: 'JavaScript', jsx: 'JavaScript',
+            ts: 'TypeScript', mts: 'TypeScript', cts: 'TypeScript', tsx: 'TypeScript', rs: 'Rust', java: 'Java', kt: 'Kotlin', kts: 'Kotlin',
+            swift: 'Swift', m: 'Objective-C', mm: 'Objective-C++', c: 'C', cpp: 'C++', cc: 'C++', cxx: 'C++', hpp: 'C++', hh: 'C++', hxx: 'C++',
+            inl: 'C++', cs: 'C#', go: 'Go', dart: 'Dart', vue: 'Vue', svelte: 'Svelte', astro: 'Astro', php: 'PHP', rb: 'Ruby', lua: 'Lua',
+            sh: 'Shell', bash: 'Shell', zsh: 'Shell', ps1: 'PowerShell', psm1: 'PowerShell', bat: 'Batchfile', cmd: 'Batchfile', zig: 'Zig',
+            glsl: 'GLSL', vert: 'GLSL', frag: 'GLSL', hlsl: 'HLSL', html: 'HTML', htm: 'HTML', css: 'CSS', scss: 'SCSS', less: 'Less',
+            cmake: 'CMake', hs: 'Haskell', scala: 'Scala', ex: 'Elixir', exs: 'Elixir', jl: 'Julia', pl: 'Perl', qml: 'QML', groovy: 'Groovy',
+            gradle: 'Groovy', ipynb: 'Jupyter Notebook', mdx: 'MDX', vim: 'Vim Script', asm: 'Assembly', nix: 'Nix', sql: 'SQL', r: 'R',
+            fs: 'F#', ml: 'OCaml', erl: 'Erlang', clj: 'Clojure', elm: 'Elm', sol: 'Solidity', tf: 'HCL', gd: 'GDScript', shader: 'ShaderLab',
+          };
+          const NAMES = { dockerfile: 'Dockerfile', makefile: 'Makefile', 'cmakelists.txt': 'CMake' };
+          // code GitHub treats as vendored or generated
+          const VENDORED = /(^|\/)(node_modules|vendor|vendors|third[_-]?party|external|deps|bower_components|dist|build|out|Pods|Carthage)\/|\.min\.(js|css)$|(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml)$/i;
+
+          function langOf(file, repoLangs) {
+            if (VENDORED.test(file)) return null;
+            const base = file.split('/').pop().toLowerCase();
+            if (NAMES[base]) return NAMES[base];
+            const ext = base.includes('.') ? base.split('.').pop() : '';
+            // .h is C, C++ or Objective-C: go with whichever the repo has most of
+            if (ext === 'h') return ['C++', 'C', 'Objective-C'].sort((a, b) => (repoLangs[b] || 0) - (repoLangs[a] || 0))[0];
+            return EXT[ext] || null;
+          }
+
+          export async function countMyCommits({ repos, user, token, cachePath, maxFetches = 400, log = console.log }) {
+            let cache = {};
+            try { cache = JSON.parse(fs.readFileSync(cachePath, 'utf8')); } catch {}
+            const next = {}, result = new Map();
+            let budget = maxFetches, stopped = false, fetched = 0;
+
+            async function rest(url) {
+              const res = await fetch(`https://api.github.com/${url}`, {
+                headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'profile-readme' },
+              });
+              if (res.status === 404 || res.status === 409) return null; // gone, or an empty repo
+              if (!res.ok) throw Object.assign(new Error(`HTTP ${res.status}`), { limited: res.status === 429 || res.headers.get('x-ratelimit-remaining') === '0' });
+              return res.json();
+            }
+
+            for (const { name, langs: repoLangs } of repos) {
+              const old = cache[name] || { branches: {}, commits: {} };
+              const cur = { branches: {}, commits: {} };
+              let incomplete = stopped && !cache[name];
+              if (!stopped) {
+                const done = {};
+                try {
+                  const branches = (await rest(`repos/${user}/${name}/branches?per_page=100`)) || [];
+                  for (const b of branches) {
+                    const was = old.branches[b.name];
+                    if (was && was.head === b.commit.sha) { done[b.name] = was; continue; }
+                    const shas = [];
+                    for (let page = 1; page <= 10; page++) {
+                      const list = (await rest(`repos/${user}/${name}/commits?sha=${b.commit.sha}&author=${user}&per_page=100&page=${page}`)) || [];
+                      // skip merges (not new code) and root commits (in a repo you copied in, usually the import)
+                      for (const c of list) if (c.parents.length === 1) shas.push(c.sha);
+                      if (list.length < 100) break;
+                    }
+                    done[b.name] = { head: b.commit.sha, shas };
+                  }
+                  cur.branches = done;
+                } catch (err) {
+                  if (err.limited) { stopped = true; log(`GitHub rate limit reached; using saved commit counts for the rest.`); }
+                  else log(`Could not read branches of ${name} (${err.message}); using saved counts.`);
+                  // keep what was read, and the saved state of the branches that weren't
+                  cur.branches = { ...old.branches, ...done };
+                  incomplete = true;
+                }
+              } else cur.branches = old.branches;
+
+              const shas = new Set(Object.values(cur.branches).flatMap(b => b.shas));
+              for (const sha of shas) {
+                if (old.commits[sha]) { cur.commits[sha] = old.commits[sha]; continue; }
+                if (stopped || budget <= 0) { incomplete = true; continue; }
+                try {
+                  const c = await rest(`repos/${user}/${name}/commits/${sha}`);
+                  budget--; fetched++;
+                  if (!c) continue;
+                  const bytes = {};
+                  for (const f of c.files || []) {
+                    const lang = langOf(f.filename, repoLangs);
+                    // files without a patch are too big to diff: generated or data, so not counted
+                    if (!lang || !f.patch) continue;
+                    let n = 0;
+                    for (const line of f.patch.split('\n')) if (line[0] === '+' && !line.startsWith('+++')) n += line.length;
+                    if (n) bytes[lang] = (bytes[lang] || 0) + n;
+                  }
+                  cur.commits[sha] = bytes;
+                } catch (err) {
+                  incomplete = true;
+                  if (err.limited) { stopped = true; log(`GitHub rate limit reached; the rest of the commits wait for the next run.`); }
+                }
+              }
+              next[name] = cur;
+              const total = {};
+              let commits = 0;
+              for (const sha of shas) {
+                const b = cur.commits[sha];
+                if (!b) continue;
+                commits++;
+                for (const [k, v] of Object.entries(b)) total[k] = (total[k] || 0) + v;
+              }
+              result.set(name, { bytes: total, commits, incomplete });
+            }
+            fs.writeFileSync(cachePath, JSON.stringify(next) + '\n');
+            if (budget <= 0) log(`Fetched ${fetched} commits; the rest wait for the next run.`);
+            else if (fetched) log(`Fetched ${fetched} new commits.`);
+            return result;
+          }
+          END_OF_FILE
+
+          cat > "$RUNNER_TEMP/profile/build.mjs" <<'END_OF_FILE'
+          // Builds profile.svg. The workflow (.github/workflows/profile.yml) writes this file out
+          // and runs it; all settings come from the repo's Actions variables or secrets:
+          //   PROFILE_HEX    the hex view's entries      PROFILE_LANGS  what the languages count
+          //   PROFILE_THEME  colours (optional)          PROFILE_TOKEN  private repos (optional)
+          // Locally:  node build.mjs --sample   previews with sample numbers and the sample hex view.
+          import fs from 'node:fs';
+          import { render, THEMES } from './render.mjs';
+          import { countMyCommits } from './mycommits.mjs';
+
+          const env = process.env;
+          const USER = env.GITHUB_USER || 'KrisCris';
+          const OUT = env.PROFILE_OUT || 'profile.svg';
+          const SNAKE = env.SNAKE_SVG || 'snake.svg';
+          const CACHE = env.COMMITS_CACHE || 'my-commits.json';
+          const sample = process.argv.includes('--sample');
+
+          // A setting is JSON text. Its value never goes into the log: it may be a secret.
+          function setting(name, fallback) {
+            const raw = (env[name] || '').trim();
+            if (!raw) return fallback;
+            try { return JSON.parse(raw); } catch { throw new Error(`${name} is not valid JSON. Paste it into a JSON checker to find the mistake.`); }
+          }
+
+          const SAMPLE_HEX = {
+            layout: 'stream',
+            entries: [
+              { text: 'HELLO WORLD!!! \n', highlight: false }, { text: 'SWE', note: 'fullstack, ml, iOS, gamedev' },
+              { text: 'WashU alum \n', note: 'mscs, class of 2023' }, { text: 'gaming', note: 'soulslikes, mh, arpgs, zelda, farm sims, etc' },
+              { text: 'anime' }, { text: 'photography', note: 'nikon z, landscapes' }, { text: 'travel', note: 'US AU NZ CN JP' },
+              { text: 'hiking' }, { text: 'swimming', note: 'freestyle, breaststroke' },
+              { text: 'devices', note: 'mac, linux, steamos, pc, playstation, switch' }, { text: 'status', note: 'connlost' },
+            ],
+          };
+          const HEX = setting('PROFILE_HEX', sample ? SAMPLE_HEX : null);
+
+          // ---- languages: weighting as on the old top-languages card; what counts is PROFILE_LANGS ----
+          const SIZE_W = 0.5, COUNT_W = 0.5, LANGS = 12;
+          const LC = {
+            forks: 'my-commits', myCommitsOnly: [], ignoreRepos: [],
+            ignoreLanguages: ['HTML', 'CSS', 'Jupyter Notebook', 'Ruby', 'HLSL', 'ShaderLab', 'Rich Text Format', 'ASL'],
+            ...setting('PROFILE_LANGS', {}),
+          };
+          const low = s => String(s).trim().toLowerCase();
+          const IGNORE_REPOS = new Set((LC.ignoreRepos || []).map(low));
+          const IGNORE_LANGS = new Set((LC.ignoreLanguages || []).map(low));
+          const MINE_ONLY = new Set((LC.myCommitsOnly || []).map(low));
+          const FORKS = LC.forks === 'skip' ? 'skip' : 'my-commits';
+
+          const themeName = process.argv.find(a => a.startsWith('--theme='))?.slice(8) || env.PROFILE_THEME?.trim() || 'pastel';
+          const C = THEMES[themeName];
+          if (!C) throw new Error(`PROFILE_THEME "${themeName}" is unknown; use one of ${Object.keys(THEMES).join(', ')}`);
+
+          const SAMPLE = {
+            stats: { stars: 646, commits: 1818, prs: 141, issues: 156, contributed: 11 },
+            contributions: 1953,
+            langs: [['Python', 22.6, '#3572A5'], ['Swift', 15.5, '#F05138'], ['JavaScript', 12.9, '#f1e05a'], ['Rust', 10.5, '#dea584'],
+              ['TypeScript', 9.7, '#3178c6'], ['Java', 7.3, '#b07219'], ['Shell', 4.7, '#89e051'], ['Vue', 4.7, '#41b883'],
+              ['Dart', 4.0, '#00B4AB'], ['C++', 3.4, '#f34b7d'], ['PowerShell', 2.7, '#012456'], ['PHP', 2.1, '#4F5D95']],
+          };
+
+          async function gql(query, variables, token = process.env.GITHUB_TOKEN) {
+            const res = await fetch('https://api.github.com/graphql', {
+              method: 'POST',
+              headers: { Authorization: `bearer ${token}`, 'Content-Type': 'application/json', 'User-Agent': 'profile-readme' },
+              body: JSON.stringify({ query, variables }),
+            });
+            const json = await res.json();
+            if (!res.ok || json.errors) {
+              // GitHub's own wording (about permissions, e.g. "Resource not accessible"), safe for a public log
+              const why = (json.errors || [json]).map(e => e.type || e.message).filter(Boolean).join('; ').slice(0, 160);
+              throw Object.assign(new Error(`GitHub API: ${res.status} ${JSON.stringify(json.errors || json)}`), { status: `${res.status}${why ? ', ' + why : ''}` });
+            }
+            return json.data;
+          }
+
+          // The log of a public repo is public: on failure, print the HTTP status only.
+          const refused = (what, err) => console.warn(`PROFILE_TOKEN was refused for ${what} (HTTP ${err.status}); using public data. Renew it to count private repos again.`);
+
+          // every repo the user owns, seen through the first token that works
+          async function ownedRepos() {
+            const tokens = [process.env.PROFILE_TOKEN, process.env.GITHUB_TOKEN].filter(Boolean);
+            for (const [i, token] of tokens.entries()) {
+              // your own token reads as you (viewer), which is what shows private repos;
+              // the workflow's token reads your public profile
+              const own = token === process.env.PROFILE_TOKEN;
+              try {
+                const nodes = [];
+                let after = null;
+                for (let page = 0; page < 5; page++) {
+                  const d = await gql(`query(${own ? '' : '$login:String!,'}$after:String){${own ? 'who:viewer' : 'who:user(login:$login)'}{login repositories(first:100,after:$after,ownerAffiliations:OWNER){
+                    nodes{name isFork isMirror isArchived isPrivate stargazerCount languages(first:10,orderBy:{field:SIZE,direction:DESC}){edges{size node{name color}}}}
+                    pageInfo{hasNextPage endCursor}}}}`, own ? { after } : { login: USER, after }, token);
+                  if (d.who.login.toLowerCase() !== USER.toLowerCase()) throw Object.assign(new Error('token belongs to another account'), { status: 'wrong account' });
+                  const r = d.who.repositories;
+                  nodes.push(...r.nodes);
+                  if (!r.pageInfo.hasNextPage) break;
+                  after = r.pageInfo.endCursor;
+                }
+                console.log(`Read ${nodes.length} repos with ${own ? 'PROFILE_TOKEN' : 'the workflow token'}, ${nodes.filter(r => r.isPrivate).length} of them private.`);
+                return { nodes, token };
+              } catch (err) {
+                if (i === tokens.length - 1) throw err;
+                refused('the repo list', err);
+              }
+            }
+          }
+
+          // Commits in the last year, private ones included. With PROFILE_TOKEN they're counted
+          // exactly; without it, private contributions (mostly commits) are added as one number.
+          async function commitCount(fallback) {
+            const q = `query($login:String!){user(login:$login){contributionsCollection{totalCommitContributions restrictedContributionsCount}}}`;
+            if (process.env.PROFILE_TOKEN) {
+              try {
+                const c = (await gql(q, { login: USER }, process.env.PROFILE_TOKEN)).user.contributionsCollection;
+                return c.totalCommitContributions + c.restrictedContributionsCount;
+              } catch (err) { refused('the commit count', err); }
+            }
+            return fallback.totalCommitContributions + fallback.restrictedContributionsCount;
+          }
+
+          async function fetchData() {
+            const head = await gql(`query($login:String!){user(login:$login){
+              contributionsCollection{totalCommitContributions restrictedContributionsCount contributionCalendar{totalContributions}}
+              repositoriesContributedTo(first:1,contributionTypes:[COMMIT,ISSUE,PULL_REQUEST,REPOSITORY]){totalCount}
+              pullRequests(first:1){totalCount} openIssues:issues(states:OPEN){totalCount} closedIssues:issues(states:CLOSED){totalCount}}}`, { login: USER });
+            const u = head.user;
+            const { nodes, token } = await ownedRepos();
+
+            let stars = 0;
+            const langs = new Map(), colors = {}, breakdown = [], mine = [];
+            const add = (lang, size) => {
+              if (!size || IGNORE_LANGS.has(low(lang))) return;
+              const l = langs.get(lang) || { size: 0, count: 0 };
+              l.size += size; l.count += 1;
+              langs.set(lang, l);
+            };
+            const priv = { repo: '(private repos, not named)', repos: 0, counted: true, bytes: {} };
+            for (const repo of nodes) {
+              if (!repo.isPrivate) stars += repo.stargazerCount;
+              const sizes = {};
+              for (const { size, node } of repo.languages.edges) { colors[node.name] = node.color; sizes[node.name] = size; }
+              const ignored = IGNORE_REPOS.has(low(repo.name));
+              // forks, and repos you copied in, count only your own commits (public ones: private
+              // forks would need a token that can read code, so they're left out)
+              const ownCommits = !ignored && !repo.isMirror && !repo.isPrivate && ((repo.isFork && FORKS === 'my-commits') || MINE_ONLY.has(low(repo.name)));
+              const skip = ignored ? 'ignored' : repo.isMirror ? 'mirror' : repo.isFork && !ownCommits ? 'fork' : null;
+              if (ownCommits) { mine.push({ name: repo.name, langs: sizes, archived: repo.isArchived }); continue; }
+              const shown = Object.fromEntries(Object.entries(sizes).filter(([k]) => !IGNORE_LANGS.has(low(k))));
+              if (!skip) for (const [k, v] of Object.entries(shown)) add(k, v);
+              // never name private repos in the public breakdown: they go into one combined line
+              if (!repo.isPrivate) breakdown.push({ repo: repo.name, counted: !skip, ...(skip && { skipped: skip }), archived: repo.isArchived, bytes: shown });
+              else if (!skip) { priv.repos++; for (const [k, v] of Object.entries(shown)) priv.bytes[k] = (priv.bytes[k] || 0) + v; }
+            }
+            if (priv.repos) breakdown.push(priv);
+
+            const own = await countMyCommits({ repos: mine, user: USER, token, cachePath: CACHE });
+            for (const { name, archived } of mine) {
+              const r = own.get(name) || { bytes: {}, commits: 0, incomplete: true };
+              const shown = Object.fromEntries(Object.entries(r.bytes).filter(([k]) => !IGNORE_LANGS.has(low(k))));
+              for (const [k, v] of Object.entries(shown)) add(k, v);
+              const has = Object.keys(shown).length > 0;
+              breakdown.push({ repo: name, counted: has ? 'my commits' : false, ...(!has && { skipped: r.incomplete ? 'not read yet' : 'no code of mine' }),
+                commits: r.commits, ...(r.incomplete && { incomplete: 'finishes on a later run' }), archived, bytes: shown });
+            }
+
+            const weighted = [...langs].map(([n, l]) => [n, l.size ** SIZE_W * l.count ** COUNT_W]).sort((a, b) => b[1] - a[1]).slice(0, LANGS);
+            const total = weighted.reduce((s, [, w]) => s + w, 0);
+            const sum = b => Object.values(b.bytes).reduce((x, y) => x + y, 0);
+            breakdown.sort((a, b) => (b.counted ? 1 : 0) - (a.counted ? 1 : 0) || sum(b) - sum(a));
+            return {
+              stats: {
+                stars,
+                commits: await commitCount(u.contributionsCollection),
+                prs: u.pullRequests.totalCount,
+                issues: u.openIssues.totalCount + u.closedIssues.totalCount,
+                contributed: u.repositoriesContributedTo.totalCount,
+              },
+              langs: weighted.map(([n, w]) => [n, (w / total) * 100, colors[n]]),
+              contributions: u.contributionsCollection.contributionCalendar.totalContributions,
+              breakdown,
+            };
+          }
+
+
+          // What was counted, for the run's summary page (public: private repos are never named)
+          function summary({ langs, breakdown }) {
+            const kb = n => (n < 1024 ? `${n} B` : (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' KB');
+            const top = b => Object.entries(b).sort((x, y) => y[1] - x[1]).slice(0, 4).map(([k, v]) => `${k} ${kb(v)}`).join(', ');
+            const rows = breakdown.filter(r => r.counted);
+            const skipped = breakdown.filter(r => !r.counted);
+            const why = {};
+            for (const r of skipped) (why[r.skipped] ||= []).push(r.repo);
+            return [
+              '### Languages',
+              '| | Share |', '|---|--:|', ...langs.map(([n, p]) => `| ${n} | ${p.toFixed(1)}% |`),
+              '', `### Counted (${rows.length})`,
+              '| Repo | How | Code |', '|---|---|---|',
+              ...rows.map(r => `| ${r.repo} | ${r.counted === 'my commits' ? `your ${r.commits} commits` : r.repos ? `${r.repos} private repo${r.repos === 1 ? '' : 's'}` : 'whole repo'} | ${top(r.bytes)} |`),
+              '', '### Not counted',
+              ...Object.entries(why).map(([k, v]) => `- **${k}** (${v.length}): ${v.join(', ')}`),
+              '',
+            ].join('\n');
+          }
+
+          if (!HEX) {
+            console.log('::warning::PROFILE_HEX is not set (Settings → Secrets and variables → Actions → Variables), so profile.svg was left as it is.');
+            process.exit(0);
+          }
+          if (!sample && !env.GITHUB_TOKEN) {
+            console.error('Set GITHUB_TOKEN, or pass --sample to preview with sample numbers.');
+            process.exit(1);
+          }
+          const data = sample ? SAMPLE : await fetchData();
+          const updated = new Date().toISOString().slice(0, 10);
+          fs.writeFileSync(OUT, render(data, fs.readFileSync(SNAKE, 'utf8'), updated, HEX, C));
+          console.log(`wrote ${OUT}${sample ? ' (sample data)' : ''}`, JSON.stringify(data.stats));
+          if (data.breakdown) {
+            const md = summary(data);
+            if (env.GITHUB_STEP_SUMMARY) fs.appendFileSync(env.GITHUB_STEP_SUMMARY, md);
+            else if (!sample) console.log(md);
+          }
+          END_OF_FILE
+
+          node "$RUNNER_TEMP/profile/build.mjs"
+
+      - name: Save commit counts
+        if: always() && hashFiles('.build/my-commits.json') != ''
+        uses: actions/cache/save@v5
+        with:
+          path: .build/my-commits.json
+          key: my-commits-${{ github.run_id }}
+
+      # only the default branch publishes; a run on any other branch just builds
+      - name: Publish profile.svg
+        if: hashFiles('profile.svg') != '' && (github.event_name == 'schedule' || github.ref_name == github.event.repository.default_branch)
+        env:
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: |
+          blob=$(git hash-object -w profile.svg)
+          tree=$(printf '100644 blob %s\tprofile.svg\n' "$blob" | git mktree)
+          if git fetch -q --depth 1 origin output 2>/dev/null && [ "$(git rev-parse FETCH_HEAD^{tree})" = "$tree" ]; then
+            echo "profile.svg is unchanged"; exit 0
+          fi
+          commit=$(git commit-tree "$tree" -m "Update profile.svg")
+          # retry: GitHub occasionally rejects a push with an internal error
+          for i in 1 2 3 4; do
+            git push -fq origin "$commit:refs/heads/output" && exit 0
+            sleep $((i * 10))
+          done
+          exit 1
+
+      # GitHub pauses a daily workflow after 60 days without activity in the repo, and
+      # these runs no longer commit to master, so each one switches the workflow back on
+      - name: Keep the daily run on
+        if: github.event_name == 'schedule'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/profile.yml/enable" --silent
